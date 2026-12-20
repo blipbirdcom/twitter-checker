@@ -1,3 +1,4 @@
+import { lookupProfile } from '@/lib/x-profile'
 import { NextRequest, NextResponse } from 'next/server'
 
 // Helper function to format usernames properly
@@ -11,37 +12,8 @@ function formatUsername(username: string): string {
 
 // Function to get real display name from TwitterAPI.io directly (faster for autocomplete)
 async function getRealDisplayName(username: string): Promise<string> {
-  const apiKey = process.env.TWITTER_API_IO_KEY
-  
-  if (!apiKey) {
-    console.log('No TwitterAPI.io key available for autocomplete')
-    return formatUsername(username)
-  }
-
-  try {
-    console.log(`Fetching real display name for ${username} from TwitterAPI.io`)
-    const response = await fetch(`https://api.twitterapi.io/twitter/user/info?userName=${username}`, {
-      headers: {
-        'X-API-Key': apiKey,
-        'Accept': 'application/json'
-      },
-      signal: AbortSignal.timeout(2000) // Quick timeout for autocomplete
-    })
-
-    if (response.ok) {
-      const data = await response.json()
-      if (data && data.status === 'success' && data.data && data.data.name) {
-        console.log(`Found real name for ${username}: ${data.data.name}`)
-        return data.data.name
-      }
-    } else {
-      console.log(`TwitterAPI.io failed for ${username} with status:`, response.status)
-    }
-  } catch (error) {
-    console.log(`Failed to get real name for ${username}:`, error)
-  }
-  
-  return formatUsername(username)
+  const profile = await lookupProfile(username, 2000)
+  return profile?.name || formatUsername(username)
 }
 
 export async function GET(request: NextRequest) {
@@ -58,7 +30,7 @@ export async function GET(request: NextRequest) {
   try {
     let suggestions: any[] = []
     
-    // Strategy 1: Try to get real display name directly from TwitterAPI.io
+    // Strategy 1: Try to get real display name from the configured profile service
     console.log('Attempting to fetch real display name for autocomplete...')
     const realDisplayName = await getRealDisplayName(query)
     

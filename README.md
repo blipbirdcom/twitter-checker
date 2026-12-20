@@ -15,7 +15,7 @@ A sleek Next.js application to check Twitter/X users' historical usernames and c
 - **Next.js 15** - React framework with App Router
 - **TypeScript** - Type safety
 - **Tailwind CSS** - Styling
-- **TwitterAPI.io** - Real-time Twitter data
+- **Optional X lookup** - Current profile data
 - **Memory.lol** - Historical username data
 
 ## Setup
@@ -36,13 +36,12 @@ yarn install
 cp .env.example .env.local
 ```
 
-4. Get your TwitterAPI.io API key:
-   - Sign up at [twitterapi.io](https://twitterapi.io)
-   - Get $1 free credit
-   - Add your API key to `.env.local`:
-```bash
-TWITTER_API_IO_KEY=your_api_key_here
-```
+4. Optional current-profile enrichment: [TwitterAPI.io](https://twitterapi.io/)
+   has retired its API. To use a compatible `/twitter/user/info` endpoint, set
+   `X_PROFILE_ORIGIN` (trusted HTTPS origin without a path) and `X_PROFILE_KEY`
+   (issued by that service) in `.env.local`. Restart Next after changes.
+   Removing both restores the old `TWITTER_API_IO_KEY` lookup, which returns
+   410. Username history uses a separate source.
 
 5. Run the development server:
 ```bash
@@ -66,13 +65,12 @@ Visit [http://localhost:3000](http://localhost:3000) to use the app.
 3. Add environment variables in Vercel dashboard
 4. Deploy
 
-Environment variables needed for production:
-- `TWITTER_API_IO_KEY` - Your TwitterAPI.io API key
+Keep both profile variables server-side. Each autocomplete request and
+profile lookup may be charged, including lookups triggered while typing.
+Check the selected service's limits before enabling it. A compatibility
+placeholder such as `canDm: false` is not evidence of account permissions.
 
-## Cost
-
-- TwitterAPI.io: $0.15 per 1k requests (very affordable)
-- Vercel: Free tier available
+Run `node --test tests/profile.test.mjs` on Node 24 to check the routes offline.
 
 ## Contributing
 

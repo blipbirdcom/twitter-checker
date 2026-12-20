@@ -1,3 +1,4 @@
+import { lookupProfile } from '@/lib/x-profile'
 import { NextRequest, NextResponse } from 'next/server'
 
 // Helper function to format usernames (e.g., "john_doe_123" -> "John Doe 123")
@@ -22,64 +23,30 @@ export async function GET(request: NextRequest) {
 
   const cleanUsername = username.replace('@', '').trim()
 
-  // Try TwitterAPI.io first (most reliable)
-  const apiKey = process.env.TWITTER_API_IO_KEY
-  if (apiKey) {
-    try {
-      console.log(`Attempting to fetch data for ${cleanUsername} from TwitterAPI.io`)
-      const response = await fetch(`https://api.twitterapi.io/twitter/user/info?userName=${cleanUsername}`, {
-        headers: {
-          'X-API-Key': apiKey,
-          'Accept': 'application/json'
-        },
-        signal: AbortSignal.timeout(10000)
-      })
-
-      if (response.ok) {
-        const data = await response.json()
-        console.log('TwitterAPI.io response:', data)
-        
-        if (data && data.status === 'success' && data.data) {
-          const user = data.data
-          const userData = {
-            id: user.id,
-            username: cleanUsername,
-            name: user.name || formatUsername(cleanUsername),
-            profile_image_url: user.profilePicture?.replace('_normal', '_400x400') || `https://unavatar.io/twitter/${cleanUsername}`,
-            bio: user.description || null,
-            followers_count: user.followers || null,
-            following_count: user.following || null,
-            tweet_count: user.statusesCount || null,
-            verified: user.isVerified || false,
-            isBlueVerified: user.isBlueVerified || false,
-            verifiedType: user.verifiedType || null,
-            created_at: user.createdAt || null,
-            location: user.location || null,
-            url: user.url || null,
-            protected: user.protected || false,
-            favouritesCount: user.favouritesCount || null,
-            mediaCount: user.mediaCount || null,
-            canDm: user.canDm || false,
-            coverPicture: user.coverPicture || null,
-          }
-          console.log('Returning TwitterAPI.io data:', userData)
-          return NextResponse.json(userData)
-        }
-      } else {
-        const errorText = await response.text()
-        console.log('TwitterAPI.io request failed with status:', response.status)
-        console.log('TwitterAPI.io error response:', errorText)
-        
-        // Check if it's a credit issue
-        if (response.status === 402 || errorText.includes('Credits is not enough')) {
-          console.log('⚠️  TwitterAPI.io Credits Issue Detected')
-          console.log('💳 Please check your TwitterAPI.io dashboard: https://twitterapi.io/dashboard')
-          console.log('🔑 API Key being used:', apiKey?.substring(0, 8) + '...')
-        }
-      }
-    } catch (error: any) {
-      console.log('TwitterAPI.io error:', error.message)
+  const user = await lookupProfile(cleanUsername, 10000)
+  if (user) {
+    const userData = {
+      id: user.id,
+      username: cleanUsername,
+      name: user.name || formatUsername(cleanUsername),
+      profile_image_url: user.profilePicture?.replace('_normal', '_400x400') || `https://unavatar.io/twitter/${cleanUsername}`,
+      bio: user.description || null,
+      followers_count: user.followers ?? null,
+      following_count: user.following ?? null,
+      tweet_count: user.statusesCount ?? null,
+      verified: user.isVerified || false,
+      isBlueVerified: user.isBlueVerified || false,
+      verifiedType: user.verifiedType || null,
+      created_at: user.createdAt || null,
+      location: user.location || null,
+      url: user.url || null,
+      protected: user.protected || false,
+      favouritesCount: user.favouritesCount ?? null,
+      mediaCount: user.mediaCount ?? null,
+      canDm: user.canDm || false,
+      coverPicture: user.coverPicture || null,
     }
+    return NextResponse.json(userData)
   }
 
   // Enhanced fallback: Try multiple sources for better user data
