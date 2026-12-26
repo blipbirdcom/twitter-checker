@@ -64,10 +64,50 @@ test('zero counts survive composition with historical usernames', async t => {
   const request = setup(t)
   request.mock.mockImplementation(async url => String(url).includes('username-history')
     ? Response.json({ historical_names: ['previous'] })
-    : Response.json({ id: '42', followers_count: 0, following_count: 0, tweet_count: 0 }))
+    : Response.json({ id: '42', followers_count: 0, following_count: 0, tweet_count: 0, favouritesCount: 0, mediaCount: 0 }))
   const result = await search(new Request('https://app.example/api/search?username=alice'))
   const data = await result.json()
   assert.deepEqual(data.historicalNames, ['previous'])
   assert.equal(data.user.followers_count, 0)
   assert.equal(data.user.tweet_count, 0)
+  assert.equal(data.user.favouritesCount, 0)
+  assert.equal(data.user.mediaCount, 0)
+})
+
+test('malformed profile data falls back before mapping the avatar or name', async t => {
+  const request = setup(t)
+  const malformed = [
+    { id: '42', name: 'Alice Example', profilePicture: {} },
+    { id: '42', profilePicture: 'not a URL' },
+    { id: '42', name: 42 },
+    { id: '42', followers: 'unknown' },
+    null, [], {}
+  ]
+  for (const data of malformed) {
+    request.mock.mockImplementation(async (url, init) => {
+      if (new URL(url).hostname === 'read.example') return Response.json({ status: 'success', data })
+      if (init?.method === 'HEAD') return new Response()
+      return new Response(null, { status: 404 })
+    })
+    const response = await profile(new Request('https://app.example/api/twitter-user?username=alice'))
+    assert.equal(response.status, 200)
+    const user = await response.json()
+    assert.equal(user.profile_image_url, 'https://unavatar.io/twitter/alice')
+    assert.equal(user.followers_count, null)
+    assert.equal(user.name, 'Alice')
+    assert.equal(user.id, '000000000')
+    const suggestions = await autocomplete(new Request('https://app.example/api/autocomplete?q=alice'))
+    assert.equal((await suggestions.json()).suggestions[0].name, 'Alice')
+  }
+})
+
+test('the profile route keeps zero likes and media with a missing avatar', async t => {
+  const request = setup(t)
+  request.mock.mockImplementation(async () => Response.json({
+    status: 'success', data: { id: '42', userName: 'alice', profilePicture: null, favouritesCount: 0, mediaCount: 0 }
+  }))
+  const response = await profile(new Request('https://app.example/api/twitter-user?username=alice'))
+  const user = await response.json()
+  assert.equal(user.favouritesCount, 0)
+  assert.equal(user.mediaCount, 0)
 })

@@ -35,25 +35,20 @@ export default function ResultsDisplay({ results }: ResultsDisplayProps) {
     return num.toLocaleString()
   }
 
-  const handleUserClick = (username: string) => {
-    if (username) {
-      // Trigger a new search for this user
-      window.location.href = `/?search=${encodeURIComponent(username)}`
-    }
-  }
-
   const linkifyHandles = (text: string) => {
-    // Match @username patterns but avoid email addresses
-    // Negative lookbehind to avoid matching email addresses like user@domain.com
-    return text.replace(/(?<![a-zA-Z0-9])@([a-zA-Z0-9_]{1,15})(?![a-zA-Z0-9_.])/g, (match, username) => {
-      return `<button class="bio-handle-link" onclick="window.location.href='/?search=${encodeURIComponent(username)}'">@${username}</button>`
-    })
+    // Captured handles occupy the odd slots. React escapes the surrounding text.
+    const parts = text.split(/(?<![a-zA-Z0-9_])(@[a-zA-Z0-9_]{1,15})(?![a-zA-Z0-9_]|\.[a-zA-Z0-9])/g)
+    return parts.map((part, index) => index % 2 === 0 ? part : (
+      <a key={index} className="bio-handle-link" href={`/?search=${encodeURIComponent(part.slice(1))}`}>
+        {part}
+      </a>
+    ))
   }
 
   // Load enhanced user data in background
   useEffect(() => {
     const loadEnhancedUserData = async () => {
-      if (!user.bio && !user.followers_count) { // Check if we need enhanced data
+      if (!user.bio && user.followers_count == null) {
         try {
           const response = await fetch(`/api/twitter-user?username=${user.username}`)
           if (response.ok) {
@@ -128,10 +123,7 @@ export default function ResultsDisplay({ results }: ResultsDisplayProps) {
               
               {/* Bio with clickable handles */}
               {displayUser.bio && (
-                <p 
-                  className="profile-bio" 
-                  dangerouslySetInnerHTML={{ __html: linkifyHandles(displayUser.bio) }}
-                />
+                <p className="profile-bio">{linkifyHandles(displayUser.bio)}</p>
               )}
               
               {/* Enhanced Metadata Section */}
@@ -179,13 +171,13 @@ export default function ResultsDisplay({ results }: ResultsDisplayProps) {
                   <span className="stat-number">{displayUser.tweet_count ? formatNumber(displayUser.tweet_count) : '0'}</span>
                   <span className="stat-label">Tweets</span>
                 </div>
-                {displayUser.favouritesCount && (
+                {displayUser.favouritesCount != null && (
                   <div className="stat-display">
                     <span className="stat-number">{formatNumber(displayUser.favouritesCount)}</span>
                     <span className="stat-label">Likes</span>
                   </div>
                 )}
-                {displayUser.mediaCount && (
+                {displayUser.mediaCount != null && (
                   <div className="stat-display">
                     <span className="stat-number">{formatNumber(displayUser.mediaCount)}</span>
                     <span className="stat-label">Media</span>
